@@ -39,7 +39,8 @@ in
         Should contain:
         - LIBRUS_USERNAME
         - LIBRUS_PASSWORD
-        - OPENAI_API_KEY
+        - OPENCODE_API_KEY (when AI_BACKEND=opencode, the default)
+        - OPENAI_API_KEY (when AI_BACKEND=openai)
         - SEND_EMAIL (optional)
         - EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASSWORD, EMAIL_TO (if SEND_EMAIL=true)
         - VIKUNJA_URL, VIKUNJA_USERNAME, VIKUNJA_PASSWORD, VIKUNJA_PROJECT_ID (optional, enables Vikunja task sync)

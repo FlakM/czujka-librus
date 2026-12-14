@@ -30,6 +30,13 @@
           nativeBuildInputs = [ pkgs.pkg-config ];
           buildInputs = [ pkgs.openssl ];
 
+          # The AI backend runs the opencode CLI, which discovers agent
+          # definitions under $XDG_CONFIG_HOME/opencode/agents.
+          postInstall = ''
+            mkdir -p $out/share/opencode/agents
+            cp ${./agents/librus-summary.md} $out/share/opencode/agents/librus-summary.md
+          '';
+
           doCheck = true;
         };
 

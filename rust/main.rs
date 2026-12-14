@@ -1,9 +1,11 @@
+mod ai;
 mod calendar;
 mod db;
 mod email;
 mod logger;
 mod models;
 mod openai;
+mod opencode;
 mod synergia;
 mod text_utils;
 mod vikunja;
@@ -20,7 +22,7 @@ use crate::email::{send_notification, send_remarks};
 use crate::models::{
     ActionTask, AnnouncementItem, GradeItem, GradeKind, HomeworkItem, MessageItem,
 };
-use crate::openai::OpenAiClient;
+use crate::ai::AiClient;
 use crate::vikunja::{sync_tasks, VikunjaClient};
 
 const DEFAULT_DB_PATH: &str = "./librus.db";
@@ -131,18 +133,18 @@ async fn main() -> Result<()> {
         return Ok(());
     }
 
-    let openai = OpenAiClient::from_env()?;
+    let ai = AiClient::from_env()?;
 
     // All four analyses are independent — run them concurrently.
     let announcements_future = async {
         if new_announcements.is_empty() {
             return (None, false);
         }
-        tracing::info!("Analyzing announcements with OpenAI");
-        match openai.summarize_announcements(&new_announcements).await {
+        tracing::info!(backend = %ai.description(), "Analyzing announcements");
+        match ai.summarize_announcements(&new_announcements).await {
             Ok(result) => (Some(result), true),
             Err(err) => {
-                tracing::error!(error = %err, "OpenAI analysis failed for announcements");
+                tracing::error!(error = %err, "AI analysis failed for announcements");
                 (Some(fallback_announcements(&new_announcements)), false)
             }
         }
@@ -151,11 +153,11 @@ async fn main() -> Result<()> {
         if new_messages.is_empty() {
             return (None, false);
         }
-        tracing::info!("Analyzing messages with OpenAI");
-        match openai.summarize_messages(&new_messages).await {
+        tracing::info!(backend = %ai.description(), "Analyzing messages");
+        match ai.summarize_messages(&new_messages).await {
             Ok(result) => (Some(result), true),
             Err(err) => {
-                tracing::error!(error = %err, "OpenAI analysis failed for messages");
+                tracing::error!(error = %err, "AI analysis failed for messages");
                 (Some(fallback_messages(&new_messages)), false)
             }
         }
@@ -164,11 +166,11 @@ async fn main() -> Result<()> {
         if new_grades.is_empty() {
             return (None, false);
         }
-        tracing::info!("Analyzing grades with OpenAI");
-        match openai.summarize_grades(&new_grades).await {
+        tracing::info!(backend = %ai.description(), "Analyzing grades");
+        match ai.summarize_grades(&new_grades).await {
             Ok(result) => (Some(result), true),
             Err(err) => {
-                tracing::error!(error = %err, "OpenAI analysis failed for grades");
+                tracing::error!(error = %err, "AI analysis failed for grades");
                 (Some(fallback_grades(&new_grades)), false)
             }
         }
@@ -177,11 +179,11 @@ async fn main() -> Result<()> {
         if new_homeworks.is_empty() {
             return (None, false);
         }
-        tracing::info!("Analyzing homework with OpenAI");
-        match openai.summarize_homework(&new_homeworks).await {
+        tracing::info!(backend = %ai.description(), "Analyzing homework");
+        match ai.summarize_homework(&new_homeworks).await {
             Ok(result) => (Some(result), true),
             Err(err) => {
-                tracing::error!(error = %err, "OpenAI analysis failed for homework");
+                tracing::error!(error = %err, "AI analysis failed for homework");
                 (Some(fallback_homework(&new_homeworks)), false)
             }
         }
@@ -347,8 +349,27 @@ fn ensure_required_env() -> Result<()> {
     if env::var("LIBRUS_USERNAME").is_err() || env::var("LIBRUS_PASSWORD").is_err() {
         anyhow::bail!("LIBRUS_USERNAME and LIBRUS_PASSWORD must be set in .env file");
     }
-    if env::var("OPENAI_API_KEY").is_err() {
-        anyhow::bail!("OPENAI_API_KEY must be set in .env file");
+
+    let backend = env::var("AI_BACKEND")
+        .unwrap_or_else(|_| "opencode".to_string())
+        .trim()
+        .to_lowercase();
+    match backend.as_str() {
+        "openai" => {
+            if env::var("OPENAI_API_KEY").is_err() {
+                anyhow::bail!("OPENAI_API_KEY must be set in .env file when AI_BACKEND=openai");
+            }
+        }
+        "opencode" => {
+            // The CLI also accepts a stored login, so a missing key is only a
+            // hint — a broken credential surfaces from opencode itself.
+            if env::var("OPENCODE_API_KEY").is_err() {
+                tracing::warn!(
+                    "OPENCODE_API_KEY is not set; relying on opencode's stored credentials"
+                );
+            }
+        }
+        other => anyhow::bail!("unknown AI_BACKEND {:?} (expected opencode or openai)", other),
     }
     Ok(())
 }

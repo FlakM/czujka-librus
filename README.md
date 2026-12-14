@@ -115,9 +115,15 @@ cargo build --release
 LIBRUS_USERNAME=twój_login
 LIBRUS_PASSWORD=twoje_hasło
 
-# OpenAI
-OPENAI_API_KEY=sk-proj-xxx
-OPENAI_MODEL=gpt-6.1-sol
+# AI: opencode CLI (domyślnie) — model opencode-go, klucz z panelu OpenCode
+AI_BACKEND=opencode
+OPENCODE_API_KEY=sk-...
+OPENCODE_MODEL=opencode-go/deepseek-v4.1-flash#high
+OPENCODE_AGENT=librus-summary
+
+# AI: bezpośrednie API OpenAI (AI_BACKEND=openai)
+# OPENAI_API_KEY=sk-proj-xxx
+# OPENAI_MODEL=gpt-6.1-sol
 
 # Email
 SEND_EMAIL=true
